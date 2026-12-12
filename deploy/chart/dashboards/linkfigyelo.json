@@ -1,0 +1,94 @@
+{
+  "uid": "linkfigyelo",
+  "title": "Linkfigyelő",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": { "from": "now-3h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(linkfigyelo_http_requests_total, namespace)",
+        "refresh": 2,
+        "current": { "text": "linkfigyelo-prod", "value": "linkfigyelo-prod" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Rendelkezésre állás (SLO: 99%)",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 3,
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 0.99 } ] } } },
+      "targets": [ { "expr": "1 - (sum(increase(linkfigyelo_http_requests_total{namespace=\"$namespace\",status=~\"5..\"}[$__range])) or vector(0)) / sum(increase(linkfigyelo_http_requests_total{namespace=\"$namespace\"}[$__range]))" } ]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Hibakeret maradéka (időszakra)",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 1, "min": 0,
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 0.25 }, { "color": "green", "value": 0.5 } ] } } },
+      "targets": [ { "expr": "1 - ((sum(increase(linkfigyelo_http_requests_total{namespace=\"$namespace\",status=~\"5..\"}[$__range])) or vector(0)) / sum(increase(linkfigyelo_http_requests_total{namespace=\"$namespace\"}[$__range]))) / 0.01" } ]
+    },
+    {
+      "id": 3, "type": "stat", "title": "250 ms alatti kérések (SLO: 95%)",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 2,
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 0.95 } ] } } },
+      "targets": [ { "expr": "sum(increase(linkfigyelo_http_request_duration_seconds_bucket{namespace=\"$namespace\",le=\"0.25\"}[$__range])) / sum(increase(linkfigyelo_http_request_duration_seconds_count{namespace=\"$namespace\"}[$__range]))" } ]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Nyitott incidensek",
+      "gridPos": { "x": 18, "y": 0, "w": 3, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] } } },
+      "targets": [ { "expr": "max(linkfigyelo_open_incidents{namespace=\"$namespace\"})" } ]
+    },
+    {
+      "id": 5, "type": "stat", "title": "Worker utolsó ciklusa",
+      "gridPos": { "x": 21, "y": 0, "w": 3, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 60 } ] } } },
+      "targets": [ { "expr": "time() - max(linkfigyelo_worker_last_cycle_timestamp_seconds{namespace=\"$namespace\"})" } ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "API kérések státusz szerint (req/s)",
+      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "targets": [ { "expr": "sum by (status) (rate(linkfigyelo_http_requests_total{namespace=\"$namespace\"}[2m]))", "legendFormat": "{{status}}" } ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "API késleltetés (p50 / p95)",
+      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.5, sum by (le) (rate(linkfigyelo_http_request_duration_seconds_bucket{namespace=\"$namespace\"}[5m])))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(linkfigyelo_http_request_duration_seconds_bucket{namespace=\"$namespace\"}[5m])))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Ellenőrzések eredmény szerint (/s)",
+      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "expr": "sum by (result) (rate(linkfigyelo_checks_total{namespace=\"$namespace\"}[2m]))", "legendFormat": "{{result}}" } ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Hibaarány és a riasztási küszöbök",
+      "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" } },
+      "targets": [
+        { "expr": "linkfigyelo:api_error_ratio:rate5m{namespace=\"$namespace\"}", "legendFormat": "hibaarány 5m" },
+        { "expr": "linkfigyelo:api_error_ratio:rate1h{namespace=\"$namespace\"}", "legendFormat": "hibaarány 1h" },
+        { "expr": "vector(0.144)", "legendFormat": "gyors égés küszöb" }
+      ]
+    }
+  ]
+}

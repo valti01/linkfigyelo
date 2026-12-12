@@ -1,0 +1,101 @@
+{{- if .Values.metrics.serviceMonitor }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "lf.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+    - port: metrics
+      path: /metrics
+      interval: 15s
+{{- end }}
+{{- if .Values.metrics.rules }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-slo
+  labels: {{- include "lf.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: linkfigyelo-sli
+      interval: 30s
+      rules:
+        # SLI 1: availability. Share of API requests that did not end in 5xx.
+        {{- range $w := list "5m" "30m" "1h" "6h" }}
+        - record: linkfigyelo:api_error_ratio:rate{{ $w }}
+          expr: |
+            sum by (namespace) (rate(linkfigyelo_http_requests_total{namespace="{{ $.Release.Namespace }}",status=~"5.."}[{{ $w }}]))
+            /
+            sum by (namespace) (rate(linkfigyelo_http_requests_total{namespace="{{ $.Release.Namespace }}"}[{{ $w }}]))
+        {{- end }}
+        # SLI 2: latency. Share of API requests served within 250 ms.
+        - record: linkfigyelo:api_fast_ratio:rate30m
+          expr: |
+            sum by (namespace) (rate(linkfigyelo_http_request_duration_seconds_bucket{namespace="{{ $.Release.Namespace }}",le="0.25"}[30m]))
+            /
+            sum by (namespace) (rate(linkfigyelo_http_request_duration_seconds_count{namespace="{{ $.Release.Namespace }}"}[30m]))
+        # SLI 3: freshness. Seconds since the worker last finished a cycle.
+        - record: linkfigyelo:worker_cycle_age_seconds
+          expr: time() - max by (namespace) (linkfigyelo_worker_last_cycle_timestamp_seconds{namespace="{{ $.Release.Namespace }}"})
+    - name: linkfigyelo-slo-alerts
+      rules:
+        # SLO: 99% availability over 30 days, error budget 1%.
+        # Multi-window burn rate alerts (Google SRE workbook, chapter 5).
+        - alert: LinkfigyeloErrorBudgetFastBurn
+          expr: |
+            linkfigyelo:api_error_ratio:rate1h{namespace="{{ $.Release.Namespace }}"} > (14.4 * 0.01)
+            and linkfigyelo:api_error_ratio:rate5m{namespace="{{ $.Release.Namespace }}"} > (14.4 * 0.01)
+          labels: { severity: critical }
+          annotations:
+            summary: "API burns the 30-day error budget 14x faster than allowed"
+            runbook: "docs/runbook.md#api-hibak"
+        - alert: LinkfigyeloErrorBudgetSlowBurn
+          expr: |
+            linkfigyelo:api_error_ratio:rate6h{namespace="{{ $.Release.Namespace }}"} > (6 * 0.01)
+            and linkfigyelo:api_error_ratio:rate30m{namespace="{{ $.Release.Namespace }}"} > (6 * 0.01)
+          labels: { severity: warning }
+          annotations:
+            summary: "API burns the error budget 6x faster than allowed"
+            runbook: "docs/runbook.md#api-hibak"
+        # SLO: 95% of requests within 250 ms.
+        - alert: LinkfigyeloLatencySLO
+          expr: linkfigyelo:api_fast_ratio:rate30m{namespace="{{ $.Release.Namespace }}"} < 0.95
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Fewer than 95% of API requests finish within 250 ms"
+        # SLO: the worker finishes a cycle at least every 60 s.
+        - alert: LinkfigyeloWorkerStalled
+          expr: linkfigyelo:worker_cycle_age_seconds{namespace="{{ $.Release.Namespace }}"} > 60
+            or absent(linkfigyelo_worker_last_cycle_timestamp_seconds{namespace="{{ $.Release.Namespace }}"})
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "Worker has not completed a check cycle for over a minute"
+            runbook: "docs/runbook.md#worker-leallt"
+        - alert: LinkfigyeloTargetDown
+          expr: linkfigyelo_open_incidents{namespace="{{ $.Release.Namespace }}"} > 0
+          labels: { severity: info }
+          annotations:
+            summary: "{{`{{ $value }}`}} monitored target(s) are down"
+{{- end }}
+{{- if .Values.metrics.dashboard }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  linkfigyelo.json: |-
+{{ .Files.Get "dashboards/linkfigyelo.json" | indent 4 }}
+{{- end }}

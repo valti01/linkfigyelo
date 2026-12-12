@@ -1,0 +1,30 @@
+name: promote
+
+# Release to prod: copies the image tag running in dev into the prod values
+# file. The "production" environment can require a manual approval.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to release (empty = the one in dev)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(grep -E '^\s*tag:' deploy/envs/dev/values.yaml | awk '{print $2}')
+          fi
+          sed -i -E "s/^(\s*tag:).*/\1 $TAG/" deploy/envs/prod/values.yaml
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git commit -am "deploy(prod): $TAG"
+          git push

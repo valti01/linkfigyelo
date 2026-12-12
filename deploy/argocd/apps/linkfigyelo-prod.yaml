@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: linkfigyelo-prod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/valti01/linkfigyelo.git
+    targetRevision: main
+    path: deploy/chart
+    helm:
+      releaseName: lf
+      valueFiles: [../envs/prod/values.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: linkfigyelo-prod
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels: {{- include "lf.labels" . | nindent 4 }}
+data:
+  FAIL_THRESHOLD: {{ .Values.config.failThreshold | quote }}
+  HTTP_TIMEOUT_S: {{ .Values.config.httpTimeoutS | quote }}
+  RETENTION_DAYS: {{ .Values.config.retentionDays | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}

@@ -1,0 +1,31 @@
+# kube-prometheus-stack, trimmed for a single-node kind cluster.
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    resources: { requests: { memory: 32Mi } }
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    # Pick up ServiceMonitors and PrometheusRules from every namespace,
+    # not only those carrying the Helm release label.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources: { requests: { memory: 400Mi } }
+
+grafana:
+  # Created by scripts/bootstrap.sh with a random password, never stored in Git.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }

@@ -1,0 +1,10 @@
+# Argo CD for a local single-node cluster.
+configs:
+  params:
+    server.insecure: true
+  cm:
+    timeout.reconciliation: 60s
+dex:
+  enabled: false
+notifications:
+  enabled: false

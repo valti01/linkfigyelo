@@ -1,0 +1,50 @@
+image:
+  repository: ghcr.io/valti01/linkfigyelo
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Name of a Secret with key "password". It is created outside Git
+# (scripts/bootstrap.sh), so the repository never holds a password.
+dbSecretName: linkfigyelo-db
+
+config:
+  failThreshold: "3"
+  httpTimeoutS: "5"
+  retentionDays: "14"
+  logLevel: INFO
+
+api:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+
+worker:
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+postgres:
+  image: postgres:17-alpine
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+backup:
+  enabled: false
+  schedule: "0 */6 * * *"
+  storage: 1Gi
+  keep: 8
+
+ingress:
+  enabled: false
+  host: ""
+
+metrics:
+  serviceMonitor: false
+  rules: false
+  dashboard: false
+
+podDisruptionBudget: false

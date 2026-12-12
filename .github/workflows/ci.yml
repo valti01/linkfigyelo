@@ -1,0 +1,131 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "evidence/**", "*.md", "deploy/envs/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/linkfigyelo
+  TRIVY_IMAGE: aquasec/trivy:0.68.2
+  SYFT_IMAGE: anchore/syft:v1.38.0
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.0
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: linkfigyelo
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: linkfigyelo_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://linkfigyelo:ci-only@localhost:5432/linkfigyelo_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest --junitxml=reports/junit.xml --cov=app --cov-report=term --cov-report=xml:reports/coverage.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: reports/
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" "$GITLEAKS_IMAGE" git /repo --redact --verbose
+
+  manifests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+      - name: helm lint and schema check for every environment
+        run: |
+          mkdir -p rendered
+          for env in dev prod; do
+            helm lint deploy/chart -f deploy/envs/$env/values.yaml
+            helm template lf deploy/chart -f deploy/envs/$env/values.yaml > rendered/$env.yaml
+          done
+          docker run --rm -v "$PWD/rendered:/r" ghcr.io/yannh/kubeconform:v0.7.0 \
+            -strict -summary -ignore-missing-schemas /r/dev.yaml /r/prod.yaml
+
+  image:
+    needs: [test, secret-scan, manifests]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: meta
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          build-args: VERSION=${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: vulnerability scan (fails on fixable HIGH/CRITICAL)
+        run: |
+          mkdir -p reports
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            "$IMAGE:${{ steps.meta.outputs.tag }}" | tee reports/trivy.txt
+      - name: SBOM
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT_IMAGE" \
+            "$IMAGE:${{ steps.meta.outputs.tag }}" -o spdx-json > reports/sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-reports
+          path: reports/
+      - name: smoke test of the built image on a kind cluster
+        run: ./scripts/ci-kind-smoke.sh "$IMAGE:${{ steps.meta.outputs.tag }}"
+      - name: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ steps.meta.outputs.tag }}"
+
+  deploy-dev:
+    # GitOps: CI never touches the cluster. It only records the new desired
+    # state in Git, and Argo CD pulls it.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sed -i -E "s/^(\s*tag:).*/\1 ${{ needs.image.outputs.tag }}/" deploy/envs/dev/values.yaml
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git commit -am "deploy(dev): ${{ needs.image.outputs.tag }}"
+          git pull --rebase && git push

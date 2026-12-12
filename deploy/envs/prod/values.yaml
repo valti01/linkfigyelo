@@ -1,0 +1,28 @@
+# Prod: two API replicas, backups, dashboard. The image tag changes only
+# through the "promote" workflow (or a reviewed PR), never automatically.
+image:
+  tag: latest
+
+config:
+  failThreshold: "3"
+  logLevel: INFO
+
+api:
+  replicas: 2
+
+worker:
+  replicas: 2
+
+postgres:
+  storage: 2Gi
+
+backup:
+  enabled: true
+  schedule: "0 */6 * * *"
+
+podDisruptionBudget: true
+
+metrics:
+  serviceMonitor: true
+  rules: true
+  dashboard: true
