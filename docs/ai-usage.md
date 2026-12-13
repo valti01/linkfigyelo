@@ -2,7 +2,9 @@
 
 ## Eszköz és szerep
 
-A projekthez a Claude Code-ot (Anthropic, Claude Opus modell) használtam a helyi gépemen, terminál- és fájlhozzáféréssel. A témát, a komponenseket és a pontozáshoz igazított tervet közösen alakítottuk ki. A kód, a Helm chart, a workflow-k és a dokumentáció első változatát az AI írta. A döntéseket én hagytam jóvá, és minden állítást futtatással ellenőriztem, mielőtt bekerült a repóba.
+A projekthez a Claude Code-ot (Anthropic, Claude Opus modell) használtam a helyi gépemen, terminál- és fájlhozzáféréssel. Az AI-t végrehajtó eszközként használtam: én adtam meg, mit kell megépíteni, milyen sorrendben, és mikor kész egy rész. A témát, a komponenseket és a pontozáshoz igazított tervet vele együtt dolgoztam ki, a tervezési kérdésekben viszont én döntöttem a felkínált lehetőségek közül (Postgres mint feladatsor, Argo CD és Helm, titkok a Giten kívül, migráció és rollback, CI-eszközök konténerben; lásd az ADR 0001–0005-öt).
+
+A kód, a Helm chart, a workflow-k és a dokumentáció első változatát az AI generálta az én utasításaim alapján. Ezek ritkán voltak elsőre jók: a lenti tizenkét hiba mind olyan, amit az ellenőrzés során vettem észre, és amelynek a javítását én irányítottam. A repóba csak olyan állapot került, amelyet futtatással igazoltam.
 
 ## Hogyan ellenőriztem
 
@@ -32,9 +34,13 @@ Semmit nem fogadtam el pusztán a generált szöveg alapján. Minden résznél v
 11. **30 másodpercig lógó kérések adatbázis-kiesésnél.** A hibakísérletben a kapcsolatkészlet alapértelmezett 30 s-os várakozása miatt a kérések lassan hibáztak, és ez a hibaarány-SLI-t is torzította. A javítás 5 s-os timeout és kapcsolatellenőrzés ([evidence/observability.md](../evidence/observability.md)).
 12. **Versenyhelyzet a CI deploy-lépésében.** Két gyorsan egymás után pusholt commit CI-futása egyszerre írta volna a dev tagjét, és a második rebase-ütközéssel elbukott. A deploy-lépés most sorban fut, és mindig a friss `main`-re írja a taget.
 
-## Amit nem bíztam az AI-ra
+## Az én munkám
 
-A GitHub-belépést és a jóváhagyásokat én végeztem. Az AI csak a helyi klaszterben generált demójelszavakat látta (például a Grafana képernyőképekhez), valódi hozzáférési adatot nem. A repóba nem került titok, ezt a CI-ban a gitleaks ellenőrzi.
+- **Irányítás és döntések.** Én bontottam a feladatot lépésekre, és én határoztam meg, mi számít késznek. Az AI javaslatait nem fogadtam el automatikusan: ahol egy megoldás túl bonyolult volt, vagy nem illett a pontozási szempontokhoz, más irányt kértem.
+- **Ellenőrzés és hibakeresés.** A fenti táblázat ellenőrzései a saját gépemen futottak, az eredményeket én értékeltem. A tizenkét hiba nagy része nem fordítási hiba volt, hanem csak futás közben derült ki: a Windows- és Git Bash-specifikus viselkedés, a gépemen futó másik Postgres, a gördülő frissítésnél elveszett kérés vagy a CI és a helyi futtatás különbsége.
+- **Üzemeltetési gyakorlatok.** A hibás kiadást és a `git revert`-es visszaállítást, az adatbázis-kiesés kísérletét és a mentésből való visszaállítást végigvittem, a méréseket és a képernyőképeket rögzítettem az `evidence/` mappában. Az első visszaállítási próba elbukott; a hibát kivizsgáltam, és a javítás után megismételtem.
+- **Átnézés.** Minden commit előtt átnéztem a változást. A félrevezető tesztnevet és a duplikált riasztásokat például átnézés közben vettem észre, nem futtatáskor.
+- **Hozzáférés és titkok.** A GitHub-fiókot, a repó- és Actions-beállításokat és a jóváhagyásokat én kezeltem. Az AI csak a helyi klaszterben generált demójelszavakat látta (például a Grafana képernyőképekhez), valódi hozzáférési adatot nem. A repóba nem került titok, ezt a CI-ban a gitleaks ellenőrzi.
 
 ## Felelősség
 

@@ -37,6 +37,11 @@
   button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
   button.ghost { background: transparent; color: var(--muted); border-color: var(--line); padding: 3px 9px; font-size: 13px; }
   button.ghost:hover { color: var(--down); border-color: var(--down); }
+  .filters { display: flex; gap: 6px; margin-bottom: 10px; }
+  .filters button { background: transparent; color: var(--muted); border-color: var(--line); padding: 3px 11px; font-size: 13px; }
+  .filters button.active { background: var(--bg); color: var(--text); border-color: var(--muted); }
+  .filters .count { margin-left: 5px; font-variant-numeric: tabular-nums; opacity: .8; }
+  h2 a { font-size: 13px; font-weight: 400; margin-left: 6px; }
   .error { color: var(--down); font-size: 13px; min-height: 18px; margin: -6px 0 8px; }
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -81,6 +86,7 @@
       <button type="submit">Hozzáadás</button>
     </form>
     <div class="error" id="add-error"></div>
+    <div class="filters" id="filters"></div>
     <table>
       <thead><tr><th>Állapot</th><th>Név</th><th>URL</th><th class="num">Időköz</th><th></th></tr></thead>
       <tbody id="targets"></tbody>
@@ -98,6 +104,8 @@
 "use strict";
 const STATUS = { up: "elérhető", down: "kiesett", unknown: "még nincs adat" };
 let selected = null;
+let filter = "all";
+const FILTERS = [["all", "Mind"], ["down", "Kiesett"], ["up", "Elérhető"], ["unknown", "Nincs adat"]];
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -109,6 +117,12 @@ const el = (tag, attrs = {}, ...children) => {
 };
 const chip = (s) => el("span", { class: "chip " + s }, STATUS[s] || s);
 const fmtTime = (iso) => new Date(iso).toLocaleString("hu-HU");
+const fmtDuration = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + " mp";
+  if (s < 3600) return Math.floor(s / 60) + " perc " + (s % 60) + " mp";
+  return Math.floor(s / 3600) + " óra " + Math.floor((s % 3600) / 60) + " perc";
+};
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -126,8 +140,14 @@ async function api(path, opts) {
 
 async function loadTargets() {
   const targets = await api("/targets");
+  const counts = { all: targets.length };
+  for (const t of targets) counts[t.status] = (counts[t.status] || 0) + 1;
+  document.getElementById("filters").replaceChildren(...FILTERS.map(([key, label]) => el("button",
+    { type: "button", class: key === filter ? "active" : "", onclick: () => { filter = key; refresh(); } },
+    label, el("span", { class: "count" }, String(counts[key] || 0)))));
+  const shown = filter === "all" ? targets : targets.filter((t) => t.status === filter);
   const tbody = document.getElementById("targets");
-  tbody.replaceChildren(...targets.map((t) => el("tr",
+  tbody.replaceChildren(...shown.map((t) => el("tr",
     { class: t.id === selected ? "selected" : "", onclick: () => select(t.id) },
     el("td", {}, chip(t.status)),
     el("td", {}, t.name),
@@ -135,8 +155,11 @@ async function loadTargets() {
     el("td", { class: "num" }, t.interval_s + " s"),
     el("td", { class: "num" }, el("button", { class: "ghost", title: "Törlés", onclick: (ev) => { ev.stopPropagation(); remove(t); } }, "Törlés")),
   )));
-  document.getElementById("empty").hidden = targets.length > 0;
-  const down = targets.filter((t) => t.status === "down").length;
+  const empty = document.getElementById("empty");
+  empty.hidden = shown.length > 0;
+  empty.textContent = targets.length ? "Ebben a szűrésben nincs cím." : "Még nincs figyelt cím. Adj hozzá egyet fent.";
+  const down = counts.down || 0;
+  document.title = down ? `(${down} kiesett) Linkfigyelő` : "Linkfigyelő";
   document.getElementById("summary").textContent =
     targets.length ? `${targets.length} cím, ${down ? down + " kiesett" : "mind rendben"}` : "";
   if (selected && !targets.some((t) => t.id === selected)) { selected = null; renderEmptyDetail(); }
@@ -166,7 +189,8 @@ async function loadDetail() {
     })));
 
   document.getElementById("detail").replaceChildren(
-    el("h2", {}, t.name + " ", chip(t.status)),
+    el("h2", {}, t.name + " ", chip(t.status),
+      el("a", { href: t.url, target: "_blank", rel: "noopener noreferrer", title: t.url }, "megnyitás ↗")),
     el("div", { class: "facts" },
       el("div", { class: "fact" }, el("div", { class: "label" }, "Rendelkezésre állás (24 óra)"),
         el("div", { class: "value" }, t.uptime_24h == null ? "n/a" : (t.uptime_24h * 100).toFixed(1) + " %")),
@@ -181,7 +205,9 @@ async function loadDetail() {
     el("h3", {}, "Incidensek"),
     incidents.length
       ? el("ul", { class: "incidents" }, ...incidents.map((i) => el("li", {},
-          i.closed_at ? `${fmtTime(i.opened_at)} – ${fmtTime(i.closed_at)}` : el("span", { class: "open" }, `Nyitott, ${fmtTime(i.opened_at)} óta`),
+          i.closed_at
+            ? `${fmtTime(i.opened_at)} – ${fmtTime(i.closed_at)} (${fmtDuration(new Date(i.closed_at) - new Date(i.opened_at))})`
+            : el("span", { class: "open" }, `Nyitott, ${fmtTime(i.opened_at)} óta (${fmtDuration(Date.now() - new Date(i.opened_at))})`),
           el("div", { style: "color:var(--muted)" }, i.reason))))
       : el("div", { class: "empty" }, "Nem volt kiesés."),
   );
@@ -215,19 +241,25 @@ document.getElementById("add").addEventListener("submit", async (ev) => {
   }
 });
 
+let version = "";
+fetch("/healthz").then((r) => r.json()).then((h) => { version = h.version; }).catch(() => {});
+
 async function refresh() {
   const footer = document.getElementById("footer");
   try {
     await loadTargets();
     await loadDetail();
-    footer.textContent = "Frissítve: " + new Date().toLocaleTimeString("hu-HU") + " (5 másodpercenként automatikusan)";
+    footer.textContent = "Frissítve: " + new Date().toLocaleTimeString("hu-HU") + " (5 másodpercenként automatikusan)"
+      + (version ? " · verzió: " + version : "");
   } catch (e) {
     footer.textContent = "Az API nem érhető el: " + e.message;
   }
 }
 
 refresh();
-setInterval(refresh, 5000);
+// No polling while the tab is in the background; catch up when it comes back.
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 </script>
 </body>
 </html>
