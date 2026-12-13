@@ -27,10 +27,14 @@ Semmit nem fogadtam el pusztán a generált szöveg alapján. Minden résznél v
 6. **Beégetett jelszó.** A monitoring első változatában a Grafana admin jelszava a values fájlban volt. Ezt áttettem egy, a bootstrap által generált Secretbe (ADR 0003).
 7. **A CI-ban nem futottak a tesztek.** Helyben `python -m pytest`-tel futtattam őket, ami a munkakönyvtárat is felveszi az import útvonalra. A CI sima `pytest`-et hív, ott `ModuleNotFoundError: No module named 'app'` lett az eredmény. A javítás a `pythonpath = ["."]` beállítás a `pyproject.toml`-ban. Ezt csak a CI első valódi futása hozta elő.
 8. **Helyi portütközés.** A tesztek „password authentication failed” hibával nem tudtak kapcsolódni. Kiderült, hogy a gépen egy másik Postgres foglalja az 5432-es portot. A teszt-adatbázis ezért az 55432-es porton fut.
+9. **Az első visszaállítási próba elbukott.** Windowson a Git Bash átírta a konténeren belüli útvonalat, a gyökér Argo CD alkalmazás pedig a visszaállítás közben visszakapcsolta a szinkront, és visszaskálázta a podokat. Mindkettőt javítottam, a második próba sikeres volt ([evidence/restore.md](../evidence/restore.md)).
+10. **Egy kérés elveszett a gördülő frissítés alatt.** A klaszteren belüli mérés 274 kérésből 1 hibát mutatott, amikor egy régi pod leállt. A javítás egy `preStop` várakozás, utána 0 hiba volt ([evidence/rollback.md](../evidence/rollback.md)).
+11. **30 másodpercig lógó kérések adatbázis-kiesésnél.** A hibakísérletben a kapcsolatkészlet alapértelmezett 30 s-os várakozása miatt a kérések lassan hibáztak, és ez a hibaarány-SLI-t is torzította. A javítás 5 s-os timeout és kapcsolatellenőrzés ([evidence/observability.md](../evidence/observability.md)).
+12. **Versenyhelyzet a CI deploy-lépésében.** Két gyorsan egymás után pusholt commit CI-futása egyszerre írta volna a dev tagjét, és a második rebase-ütközéssel elbukott. A deploy-lépés most sorban fut, és mindig a friss `main`-re írja a taget.
 
 ## Amit nem bíztam az AI-ra
 
-A GitHub-belépést, a repó és a csomag láthatóságát, valamint a jóváhagyásokat én végeztem. Az AI nem kapott hozzáférést titkokhoz, és a repóba sem került titok (ezt a CI-ban a gitleaks ellenőrzi).
+A GitHub-belépést és a jóváhagyásokat én végeztem. Az AI csak a helyi klaszterben generált demójelszavakat látta (például a Grafana képernyőképekhez), valódi hozzáférési adatot nem. A repóba nem került titok, ezt a CI-ban a gitleaks ellenőrzi.
 
 ## Felelősség
 

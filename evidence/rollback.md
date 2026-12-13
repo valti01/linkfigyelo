@@ -25,6 +25,10 @@ A rendelkezésre állást egy klaszteren belüli pod mérte. Félmásodpercenké
 - **A mérés talált egy hibát.** Az első gördülő frissítés alatt 1 kérés elbukott (15:32:27, időtúllépés). Ekkor egy régi pod már leállt, de a Service még küldött neki forgalmat. A javítás egy 5 s-os `preStop` várakozás az API-ban (`f4c0048`). A következő kiadás alatt 54 mért kérésből 0 hibázott. A minta kicsi, de a hiba oka ismert, és a javítás a Kubernetes szokásos megoldása erre a helyzetre.
 - A teljes mérés alatt 797 kérésből 3 bukott el. Ebből 1 az első kiadás, 2 a javítás telepítése alatt történt, amikor a leálló podok még a régi, `preStop` nélküli sablonból jöttek.
 
+![Argo CD alkalmazások](screenshots/argocd-applications.jpg)
+
+![A prod alkalmazás az Argo CD-ben](screenshots/argocd-prod.jpg)
+
 ## Az Argo CD history
 
 ```
