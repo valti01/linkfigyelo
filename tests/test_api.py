@@ -49,4 +49,4 @@ def test_web_ui_served(client):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
     assert "<title>Linkfigyelő</title>" in r.text
-    assert 'fetch(path' in r.text
+    assert "fetch(path" in r.text
