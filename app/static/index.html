@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linkfigyelő</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+    --up: #1f8a4c; --up-bg: #e3f4ea; --down: #c0392b; --down-bg: #fbe5e2;
+    --unknown: #7a8194; --unknown-bg: #eceef2; --accent: #2f5bd3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --panel: #1c2028; --text: #e6e8ee; --muted: #9098aa; --line: #2c313c;
+      --up: #4cc283; --up-bg: #1d3328; --down: #ef6b5d; --down-bg: #3a2220;
+      --unknown: #a0a6b6; --unknown-bg: #2a2e37; --accent: #7c9cf5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 20px; }
+  header .summary { color: var(--muted); }
+  header nav { margin-left: auto; display: flex; gap: 16px; font-size: 13px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; padding: 20px 28px; max-width: 1400px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  h2 { margin: 0 0 12px; font-size: 15px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  input { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  input[name=url] { flex: 2 1 240px; }
+  input[name=name] { flex: 1 1 120px; }
+  input[name=interval_s] { width: 90px; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--muted); border-color: var(--line); padding: 3px 9px; font-size: 13px; }
+  button.ghost:hover { color: var(--down); border-color: var(--down); }
+  .error { color: var(--down); font-size: 13px; min-height: 18px; margin: -6px 0 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.selected { background: var(--bg); }
+  td.url { color: var(--muted); font-size: 13px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .chip.up { color: var(--up); background: var(--up-bg); }
+  .chip.down { color: var(--down); background: var(--down-bg); }
+  .chip.unknown { color: var(--unknown); background: var(--unknown-bg); }
+  .empty { color: var(--muted); padding: 18px 4px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .fact { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+  .fact .label { color: var(--muted); font-size: 12px; }
+  .fact .value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 60px; margin: 6px 0 16px; }
+  .bars div { flex: 1; min-width: 3px; max-width: 14px; border-radius: 2px 2px 0 0; background: var(--up); }
+  .bars div.fail { background: var(--down); }
+  h3 { font-size: 13px; color: var(--muted); font-weight: 500; margin: 12px 0 6px; }
+  ul.incidents { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  ul.incidents li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  ul.incidents .open { color: var(--down); font-weight: 600; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 28px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Linkfigyelő</h1>
+  <span class="summary" id="summary"></span>
+  <nav><a href="/docs">API</a><a href="/metrics">Metrikák</a></nav>
+</header>
+
+<main>
+  <section>
+    <h2>Figyelt címek</h2>
+    <form id="add">
+      <input name="url" type="url" placeholder="https://pelda.hu/" required>
+      <input name="name" placeholder="Név (nem kötelező)" maxlength="100">
+      <input name="interval_s" type="number" min="10" max="86400" value="60" title="Ellenőrzési időköz másodpercben">
+      <button type="submit">Hozzáadás</button>
+    </form>
+    <div class="error" id="add-error"></div>
+    <table>
+      <thead><tr><th>Állapot</th><th>Név</th><th>URL</th><th class="num">Időköz</th><th></th></tr></thead>
+      <tbody id="targets"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>Még nincs figyelt cím. Adj hozzá egyet fent.</div>
+  </section>
+
+  <section id="detail">
+    <div class="empty">Válassz egy címet a listából a részletekhez.</div>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+"use strict";
+const STATUS = { up: "elérhető", down: "kiesett", unknown: "még nincs adat" };
+let selected = null;
+
+const el = (tag, attrs = {}, ...children) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const c of children) e.append(c instanceof Node ? c : document.createTextNode(c ?? ""));
+  return e;
+};
+const chip = (s) => el("span", { class: "chip " + s }, STATUS[s] || s);
+const fmtTime = (iso) => new Date(iso).toLocaleString("hu-HU");
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try {
+      const body = await r.json();
+      if (typeof body.detail === "string") msg = body.detail;
+      else if (Array.isArray(body.detail)) msg = body.detail.map((d) => d.loc.slice(-1)[0] + ": " + d.msg).join(", ");
+    } catch (_) { /* no JSON body */ }
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+async function loadTargets() {
+  const targets = await api("/targets");
+  const tbody = document.getElementById("targets");
+  tbody.replaceChildren(...targets.map((t) => el("tr",
+    { class: t.id === selected ? "selected" : "", onclick: () => select(t.id) },
+    el("td", {}, chip(t.status)),
+    el("td", {}, t.name),
+    el("td", { class: "url", title: t.url }, t.url),
+    el("td", { class: "num" }, t.interval_s + " s"),
+    el("td", { class: "num" }, el("button", { class: "ghost", title: "Törlés", onclick: (ev) => { ev.stopPropagation(); remove(t); } }, "Törlés")),
+  )));
+  document.getElementById("empty").hidden = targets.length > 0;
+  const down = targets.filter((t) => t.status === "down").length;
+  document.getElementById("summary").textContent =
+    targets.length ? `${targets.length} cím, ${down ? down + " kiesett" : "mind rendben"}` : "";
+  if (selected && !targets.some((t) => t.id === selected)) { selected = null; renderEmptyDetail(); }
+}
+
+function renderEmptyDetail() {
+  document.getElementById("detail").replaceChildren(el("div", { class: "empty" }, "Válassz egy címet a listából a részletekhez."));
+}
+
+async function loadDetail() {
+  if (!selected) return;
+  const id = selected;
+  const [t, checks, incidents] = await Promise.all([
+    api(`/targets/${id}`), api(`/targets/${id}/checks?limit=60`), api(`/targets/${id}/incidents`),
+  ]);
+  if (id !== selected) return;
+  const latest = checks[0];
+  const okChecks = checks.filter((c) => c.ok);
+  const avgLatency = okChecks.length ? Math.round(okChecks.reduce((s, c) => s + c.latency_ms, 0) / okChecks.length) : null;
+  const maxLatency = Math.max(1, ...checks.map((c) => c.latency_ms));
+
+  const bars = el("div", { class: "bars", title: "Utolsó mérések válaszideje (piros: sikertelen)" },
+    ...checks.slice().reverse().map((c) => el("div", {
+      class: c.ok ? "" : "fail",
+      style: `height:${c.ok ? Math.max(4, (c.latency_ms / maxLatency) * 100) : 100}%`,
+      title: `${fmtTime(c.checked_at)}: ${c.ok ? c.latency_ms + " ms" : (c.error || "HTTP " + c.status_code)}`,
+    })));
+
+  document.getElementById("detail").replaceChildren(
+    el("h2", {}, t.name + " ", chip(t.status)),
+    el("div", { class: "facts" },
+      el("div", { class: "fact" }, el("div", { class: "label" }, "Rendelkezésre állás (24 óra)"),
+        el("div", { class: "value" }, t.uptime_24h == null ? "n/a" : (t.uptime_24h * 100).toFixed(1) + " %")),
+      el("div", { class: "fact" }, el("div", { class: "label" }, "Átlagos válaszidő"),
+        el("div", { class: "value" }, avgLatency == null ? "n/a" : avgLatency + " ms")),
+      el("div", { class: "fact" }, el("div", { class: "label" }, "Utolsó mérés"),
+        el("div", { class: "value", style: "font-size:13px;font-weight:500" },
+          latest ? `${fmtTime(latest.checked_at)}, ${latest.ok ? "HTTP " + latest.status_code : (latest.error || "HTTP " + latest.status_code)}` : "még nincs")),
+    ),
+    el("h3", {}, "Válaszidő az utolsó mérésekben"),
+    checks.length ? bars : el("div", { class: "empty" }, "A worker hamarosan elvégzi az első mérést."),
+    el("h3", {}, "Incidensek"),
+    incidents.length
+      ? el("ul", { class: "incidents" }, ...incidents.map((i) => el("li", {},
+          i.closed_at ? `${fmtTime(i.opened_at)} – ${fmtTime(i.closed_at)}` : el("span", { class: "open" }, `Nyitott, ${fmtTime(i.opened_at)} óta`),
+          el("div", { style: "color:var(--muted)" }, i.reason))))
+      : el("div", { class: "empty" }, "Nem volt kiesés."),
+  );
+}
+
+function select(id) {
+  selected = id;
+  refresh();
+}
+
+async function remove(t) {
+  if (!confirm(`Törlöd ezt a címet a mérési előzményekkel együtt?\n${t.url}`)) return;
+  try { await api(`/targets/${t.id}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
+  refresh();
+}
+
+document.getElementById("add").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const err = document.getElementById("add-error");
+  err.textContent = "";
+  const body = { url: f.url.value.trim(), interval_s: Number(f.interval_s.value) };
+  if (f.name.value.trim()) body.name = f.name.value.trim();
+  try {
+    const t = await api("/targets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    f.reset();
+    selected = t.id;
+    refresh();
+  } catch (e) {
+    err.textContent = e.message === "target already registered" ? "Ez a cím már szerepel a listában." : e.message;
+  }
+});
+
+async function refresh() {
+  const footer = document.getElementById("footer");
+  try {
+    await loadTargets();
+    await loadDetail();
+    footer.textContent = "Frissítve: " + new Date().toLocaleTimeString("hu-HU") + " (5 másodpercenként automatikusan)";
+  } catch (e) {
+    footer.textContent = "Az API nem érhető el: " + e.message;
+  }
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

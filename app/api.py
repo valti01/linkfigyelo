@@ -4,10 +4,12 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -16,6 +18,7 @@ from app.db import make_pool, migrate
 from app.logging_setup import setup_logging
 
 log = logging.getLogger("api")
+STATIC_DIR = Path(__file__).parent / "static"
 
 REQUESTS = Counter("linkfigyelo_http_requests_total", "HTTP requests", ["method", "route", "status"])
 LATENCY = Histogram(
@@ -114,6 +117,10 @@ def create_app(database_url: str | None = None, run_migrations: bool = True) -> 
         if row is None:
             raise HTTPException(404, "target not found")
         return row
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(STATIC_DIR / "index.html")
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():

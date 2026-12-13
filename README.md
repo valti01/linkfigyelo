@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/valti01/linkfigyelo/actions/workflows/ci.yml/badge.svg)](https://github.com/valti01/linkfigyelo/actions/workflows/ci.yml)
 
-Egyszerű uptime-monitor. REST API-n lehet URL-eket regisztrálni, egy háttér-worker rendszeresen lekéri őket, Postgresben tárolja az eredményt, és tartós kiesésnél incidenst nyit, majd a helyreállás után lezárja.
+Egyszerű uptime-monitor. Webes felületen vagy REST API-n lehet URL-eket regisztrálni, egy háttér-worker rendszeresen lekéri őket, Postgresben tárolja az eredményt, és tartós kiesésnél incidenst nyit, majd a helyreállás után lezárja.
 
 Az alkalmazás szándékosan kicsi. A projekt súlypontja a köré épített fejlesztési és üzemeltetési folyamat: tesztek és CI, image-vizsgálat és SBOM, Helm és Argo CD alapú GitOps két környezettel, Prometheus-metrikák SLO-kkal, valamint egy kipróbált mentés-visszaállítás.
 
@@ -41,11 +41,12 @@ docker compose up -d --build
 
 | Cím | Mi |
 |---|---|
+| http://localhost:8000/ | webes felület |
 | http://localhost:8000/docs | API (OpenAPI felület) |
 | http://localhost:8000/metrics | API metrikák |
 | http://localhost:9100/metrics | worker metrikák |
 
-Az 1. és a 3. felhasználói folyamat kézzel kipróbálva (a compose egy `demo-target` nginx-et is indít):
+A webes felületen fel lehet venni és törölni címeket, és látszik az állapotuk, a válaszidejük és az incidenseik ([képernyőkép](evidence/screenshots/web-ui.jpg)). Ugyanez API-ból, az 1. és a 3. felhasználói folyamat kézzel kipróbálva (a compose egy `demo-target` nginx-et is indít):
 
 ```bash
 curl -X POST localhost:8000/targets -H 'content-type: application/json' \
@@ -105,7 +106,7 @@ Verzióváltás, visszaállítás és adatbázis-helyreállítás: [docs/runbook
 ## Repó szerkezete
 
 ```
-app/            API, worker, incidens-állapotgép
+app/            API, webes felület, worker, incidens-állapotgép
 migrations/     SQL-migrációk (induláskor futnak)
 tests/          unit, API és folyamattesztek
 deploy/chart    Helm chart (API, worker, Postgres, mentés, SLO-szabályok, dashboard)

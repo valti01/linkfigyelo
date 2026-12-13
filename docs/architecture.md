@@ -2,13 +2,13 @@
 
 ## Mit csinál a rendszer
 
-A Linkfigyelő HTTP-végpontok elérhetőségét figyeli. A felhasználó REST API-n regisztrál egy URL-t. Egy háttérfolyamat a megadott időközönként lekéri, és tárolja az eredményt. Ha egy cél egymás után többször hibát ad, a rendszer incidenst nyit, a helyreállás után pedig lezárja.
+A Linkfigyelő HTTP-végpontok elérhetőségét figyeli. A felhasználó a webes felületen vagy REST API-n regisztrál egy URL-t. Egy háttérfolyamat a megadott időközönként lekéri, és tárolja az eredményt. Ha egy cél egymás után többször hibát ad, a rendszer incidenst nyit, a helyreállás után pedig lezárja.
 
 ## Komponensek
 
 ```mermaid
 flowchart LR
-  user([Felhasználó / kliens]) -->|REST| api[API<br/>FastAPI]
+  user([Böngésző / kliens]) -->|HTTP, REST| api[API és webes felület<br/>FastAPI]
   api --> db[(Postgres)]
   worker[Worker] --> db
   worker -->|HTTP GET| targets([Figyelt célok])
@@ -20,6 +20,7 @@ flowchart LR
 | Komponens | Feladat |
 |---|---|
 | API (`app/api.py`) | Célok kezelése, állapot, előzmények és incidensek lekérdezése. `/healthz`, `/readyz`, `/metrics`. |
+| Webes felület (`app/static/index.html`) | Egyetlen statikus oldal, amelyet az API szolgál ki a `/` címen. Csak a nyilvános REST végpontokat hívja, ezért nem kell hozzá külön szolgáltatás, build-lépés vagy telepítési változtatás. |
 | Worker (`app/worker.py`) | Kiveszi az esedékes célokat, lekéri őket, menti az eredményt, kezeli az incidensek állapotát. |
 | Postgres | Egyetlen tartós tároló. A célok táblája egyben a feladatsor is (ADR 0001). |
 | Prometheus, Grafana | Metrikák, SLO-szabályok, dashboard. |

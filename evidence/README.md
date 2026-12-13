@@ -10,3 +10,4 @@ Minden állítás mellett ott van, hol lehet ellenőrizni.
 | GitOps, verzióváltás, rollback | [rollback.md](rollback.md) |
 | Megfigyelhetőség, hibakísérlet | [observability.md](observability.md), képernyőképek a `screenshots/` mappában |
 | Helyreállítás | [restore.md](restore.md): mentés, adatvesztés, visszaállítás, mért idővel |
+| Webes felület | [screenshots/web-ui.jpg](screenshots/web-ui.jpg): egy lezárt incidens és egy duplikált cím hibaüzenete |

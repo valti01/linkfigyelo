@@ -42,3 +42,11 @@ def test_metrics_exposed(client):
     client.get("/targets")
     text = client.get("/metrics").text
     assert 'linkfigyelo_http_requests_total{method="GET",route="/targets",status="200"}' in text
+
+
+def test_web_ui_served(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert "<title>Linkfigyelő</title>" in r.text
+    assert 'fetch(path' in r.text
