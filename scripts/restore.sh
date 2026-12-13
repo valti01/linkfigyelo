@@ -3,6 +3,8 @@
 # backup CronJob. Usage: scripts/restore.sh <namespace> [dump-file-name]
 # Without a file name the newest dump is used.
 set -euo pipefail
+# Git Bash on Windows would rewrite "/backups/..." into a Windows path.
+export MSYS_NO_PATHCONV=1
 
 NS=$1
 FILE=${2:-}
@@ -26,9 +28,17 @@ echo "restoring $NS from $FILE"
 
 replicas_api=$(kubectl -n "$NS" get deploy "$REL-api" -o jsonpath='{.spec.replicas}')
 replicas_worker=$(kubectl -n "$NS" get deploy "$REL-worker" -o jsonpath='{.spec.replicas}')
-# Argo CD self-heal would scale the app back up during the restore.
-kubectl -n argocd patch application "linkfigyelo-${NS#linkfigyelo-}" --type merge \
-  -p '{"spec":{"syncPolicy":{"automated":null}}}' 2>/dev/null || true
+# Argo CD self-heal would scale the app back up during the restore. The root
+# app would also put back the child's sync policy from Git, so pause both.
+APP="linkfigyelo-${NS#linkfigyelo-}"
+set_autosync() { # app on|off
+  local p='{"spec":{"syncPolicy":{"automated":null}}}'
+  [ "$2" = on ] && p='{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+  kubectl -n argocd patch application "$1" --type merge -p "$p" >/dev/null
+}
+set_autosync root off
+set_autosync "$APP" off
+trap 'kubectl -n "$NS" delete pod restore-reader --ignore-not-found --wait=false >/dev/null; set_autosync "$APP" on; set_autosync root on' EXIT
 kubectl -n "$NS" scale deploy "$REL-api" "$REL-worker" --replicas=0
 kubectl -n "$NS" wait --for=delete pod -l 'app.kubernetes.io/component in (api,worker)' --timeout=90s || true
 
@@ -37,7 +47,5 @@ kubectl -n "$NS" exec restore-reader -- cat "/backups/$FILE" |
 
 kubectl -n "$NS" scale deploy "$REL-api" --replicas="$replicas_api"
 kubectl -n "$NS" scale deploy "$REL-worker" --replicas="$replicas_worker"
-kubectl -n argocd patch application "linkfigyelo-${NS#linkfigyelo-}" --type merge \
-  -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}' 2>/dev/null || true
 kubectl -n "$NS" rollout status deploy "$REL-api" --timeout=120s
 echo "restore finished"
