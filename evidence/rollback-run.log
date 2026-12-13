@@ -1,0 +1,41 @@
+### 1. Kiinduló állapot (15:31:58)
+argocd: Synced Healthy rev=3d89d60008b74f40d37cc30b82b01ae937fee6c6
+image: ghcr.io/valti01/linkfigyelo:sha-9235492
+
+### 2. Verzióváltás: promote workflow (dev tag -> prod) (15:31:59)
+https://github.com/valti01/linkfigyelo/actions/runs/49128273113
+run: https://github.com/valti01/linkfigyelo/actions/runs/49128273113
+success
+promote kész: 15:32:17
+Argo CD átvette: 15:32:19
+Waiting for deployment "lf-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "lf-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "lf-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "lf-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lf-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lf-api" rollout to finish: 1 old replicas are pending termination...
+deployment "lf-api" successfully rolled out
+rollout kész: 15:32:26
+argocd: Synced Healthy rev=3c90c9ed26b62783ad3e55699b49e34a6f7c7046
+image: ghcr.io/valti01/linkfigyelo:sha-db022c8
+
+### 3. Hibás kiadás: nem létező tag a prodba (15:32:37)
+https://github.com/valti01/linkfigyelo/actions/runs/49128338719
+run: https://github.com/valti01/linkfigyelo/actions/runs/49128338719
+hibás verzió a klaszterben: 15:32:53
+60 s múlva (15:33:53):
+argocd: Synced Progressing
+image: ghcr.io/valti01/linkfigyelo:sha-0000bad
+lf-api-5598479fd4-d4czk   1/1   Running        0     95s
+lf-api-5598479fd4-t8x6n   1/1   Running        0     91s
+lf-api-dd78755bb-klncl    0/1   ErrImagePull   0     61s
+
+### 4. Rollback: git revert (15:33:53)
+d0b9782 deploy(prod): sha-0000bad
+revert pusholva: 15:33:56 (bb636e6 Revert "deploy(prod): sha-0000bad")
+Argo CD visszaállt: 15:33:58
+rollout kész: 15:33:59
+argocd: Synced Healthy
+image: ghcr.io/valti01/linkfigyelo:sha-db022c8
+lf-api-5598479fd4-d4czk   1/1   Running   0     106s
+lf-api-5598479fd4-t8x6n   1/1   Running   0     102s

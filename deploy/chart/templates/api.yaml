@@ -34,6 +34,11 @@ spec:
             httpGet: { path: /readyz, port: http }
             periodSeconds: 5
             failureThreshold: 2
+          lifecycle:
+            # Keep serving for a few seconds after the pod is marked for
+            # deletion, until it is removed from the Service endpoints.
+            preStop:
+              sleep: { seconds: 5 }
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 3
