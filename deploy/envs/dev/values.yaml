@@ -1,7 +1,7 @@
 # Dev: one replica of everything, verbose logs, fast outage detection.
 # The image tag below is updated by CI on every merge to main.
 image:
-  tag: sha-319b1cf
+  tag: sha-a88aa00
 
 config:
   failThreshold: "2"
