@@ -15,12 +15,27 @@ Az alkalmazás szándékosan kicsi. A projekt súlypontja a köré épített fej
 | [docs/ai-usage.md](docs/ai-usage.md) | az AI-eszköz használata és ellenőrzése |
 | [evidence/](evidence) | CI-futások, scan, SBOM, megfigyelhetőség, helyreállítási próba |
 
+## Hol mit találni
+
+| Értékelési terület | Hol |
+|---|---|
+| Rendszer és architektúra | [architecture.md](docs/architecture.md), [ADR-ek](docs/adr) |
+| Reprodukálható helyi környezet | lent, illetve [reproducibility.md](evidence/reproducibility.md) |
+| Tesztek és CI | [`tests/`](tests), [`ci.yml`](.github/workflows/ci.yml), [ci.md](evidence/ci.md) |
+| Artifact, scan, SBOM, titkok | [ci.md](evidence/ci.md), [ADR 0003](docs/adr/0003-titkok-git-on-kivul.md), [ADR 0005](docs/adr/0005-ci-eszkozok-kontenerben.md) |
+| Telepítés, környezetek, rollback | [`deploy/chart`](deploy/chart), [`deploy/envs`](deploy/envs), [rollback.md](evidence/rollback.md) |
+| CD/GitOps | [`deploy/argocd`](deploy/argocd), [ADR 0002](docs/adr/0002-gitops-argo-cd-helm.md), [`promote.yml`](.github/workflows/promote.yml) |
+| IaC és konfiguráció | [`scripts/bootstrap.sh`](scripts/bootstrap.sh), [`deploy/kind`](deploy/kind), [`deploy/platform`](deploy/platform) |
+| Metrikák, naplók, dashboard, SLO | [slo.md](docs/slo.md), [observability.md](evidence/observability.md) |
+| Megbízhatóság és helyreállítás | [restore.md](evidence/restore.md), [observability.md](evidence/observability.md) (hibakísérlet), [runbook.md](docs/runbook.md) |
+| AI-használat | [ai-usage.md](docs/ai-usage.md) |
+
 ## Gyors indítás (Docker Compose)
 
 Előfeltétel: Docker (Compose v2).
 
 ```bash
-cp .env.example .env
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 docker compose up -d --build
 ```
 

@@ -1,0 +1,26 @@
+### Tiszta klón (2026-12-13T16:07:42Z)
+b337314 Evidence: CI artifacts (junit, trivy, SBOM), Argo CD screenshots, AI usage findings
+ Container lf-clean-api-1 Healthy 
+ Container lf-clean-worker-1 Starting 
+ Container lf-clean-worker-1 Started 
+stack fel: 13 s
+
+### 1. folyamat
+{"id":1,"url":"http://demo-target/","name":"demo","interval_s":10,"status":"unknown","consecutive_failures":0,"created_at":"2026-12-13T16:07:56.930955Z"}
+{"id":1,"url":"http://demo-target/","name":"demo","interval_s":10,"status":"up","consecutive_failures":0,"created_at":"2026-12-13T16:07:56.930955Z","uptime_24h":1.0,"open_incident_id":null}
+
+### 3. folyamat: kiesés (16:08:05)
+ Container lf-clean-demo-target-1 Stopped 
+down: 16:08:31
+{"id":1,"url":"http://demo-target/","name":"demo","interval_s":10,"status":"down","consecutive_failures":3,"created_at":"2026-12-13T16:07:56.930955Z","uptime_24h":0.25,"open_incident_id":1}
+[{"id":1,"opened_at":"2026-12-13T16:08:31.156668Z","closed_at":null,"reason":"ConnectError"}]
+ Container lf-clean-demo-target-1 Started 
+helyreállás (16:08:32)
+up: 16:08:37
+[{"id":1,"opened_at":"2026-12-13T16:08:31.156668Z","closed_at":"2026-12-13T16:08:37.170922Z","reason":"ConnectError"}]
+
+### Worker-napló
+worker-1  | {"ts": "2026-12-13T16:07:57.057530+00:00", "level": "INFO", "logger": "worker", "msg": "worker started", "fail_threshold": 3}
+worker-1  | {"ts": "2026-12-13T16:08:31.161461+00:00", "level": "WARNING", "logger": "worker", "msg": "incident opened", "target_id": 1, "url": "http://demo-target/", "error": "ConnectError"}
+worker-1  | {"ts": "2026-12-13T16:08:37.174472+00:00", "level": "WARNING", "logger": "worker", "msg": "incident closed", "target_id": 1, "url": "http://demo-target/", "error": null}
+ Network lf-clean_default Removed 

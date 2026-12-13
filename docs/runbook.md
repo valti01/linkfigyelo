@@ -53,7 +53,9 @@ Visszaállítás (alapból a legfrissebb mentésből):
 ./scripts/restore.sh linkfigyelo-prod [linkfigyelo-YYYYMMDDTHHMMSSZ.dump]
 ```
 
-A szkript a visszaállítás idejére kikapcsolja az Argo CD automatikus szinkronját, leskálázza az API-t és a workert, futtatja a `pg_restore --clean` parancsot, majd mindent visszaállít.
+Ha a hiba után már lefutott egy ütemezett mentés, a legfrissebb mentés is hibás adatot tartalmaz. Ilyenkor meg kell adni a fájlnevet (a CronJob logja és a `ls /backups` listázza őket).
+
+A szkript a visszaállítás idejére kikapcsolja az Argo CD automatikus szinkronját (a gyökéralkalmazásét is, különben az visszaírná a beállítást), leskálázza az API-t és a workert, futtatja a `pg_restore --clean` parancsot, majd mindent visszaállít.
 
 A kipróbált menet: [evidence/restore.md](../evidence/restore.md).
 

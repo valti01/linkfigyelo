@@ -18,6 +18,10 @@ Kell legalább két elkülönített környezet, ellenőrizhető verzióváltás 
 
 A visszaállítás a kívánt állapot visszaállítása Gitben: `git revert` a deploy-commitra, és az Argo CD egy percen belül szinkronizál. Ennek megvan a nyoma a Git-történetben, és nem tér el a klaszter a repótól. A sürgős esetre az `argocd app rollback` is működik, de ekkor az automatikus szinkront ki kell kapcsolni, különben az Argo CD visszaírja a Gitben lévő állapotot.
 
+## Ismert korlát
+
+Csak az image-tag emelése lépcsőzetes. A chart közös, ezért egy chart-változás a `main`-re kerülve egyszerre jut el a devbe és a prodba. Egy fős projektnél ezt elfogadhatónak tartom, mert a PR-on futó CI (lint, kubeconform, kind-os telepítés) elkapja a hibás chartot. Nagyobb csapatnál a prod a chart egy rögzített Git-tagjét követné.
+
 ## Alternatívák
 
 - Kustomize overlay-ek: a két környezet közti eltérés kevés értékből áll, erre a Helm values-fájl egyszerűbb.
