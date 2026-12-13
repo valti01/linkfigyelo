@@ -1,7 +1,7 @@
 # Prod: two API replicas, backups, dashboard. The image tag changes only
 # through the "promote" workflow (or a reviewed PR), never automatically.
 image:
-  tag: sha-db022c8
+  tag: sha-0000bad
 
 config:
   failThreshold: "3"
