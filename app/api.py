@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -116,7 +117,7 @@ def create_app(database_url: str | None = None, run_migrations: bool = True) -> 
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
-        return {"status": "ok"}
+        return {"status": "ok", "version": os.environ.get("APP_VERSION", "dev")}
 
     @app.get("/readyz", include_in_schema=False)
     def readyz():

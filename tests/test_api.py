@@ -1,5 +1,5 @@
 def test_health_endpoints(client):
-    assert client.get("/healthz").status_code == 200
+    assert client.get("/healthz").json()["status"] == "ok"
     assert client.get("/readyz").json() == {"status": "ready"}
 
 
