@@ -39,3 +39,8 @@ argocd: Synced Healthy
 image: ghcr.io/valti01/linkfigyelo:sha-db022c8
 lf-api-5598479fd4-d4czk   1/1   Running   0     106s
 lf-api-5598479fd4-t8x6n   1/1   Running   0     102s
+
+### 5. Újramérés a preStop javítás után: sha-f4c0048 kiadása a prodba (15:37:50)
+https://github.com/valti01/linkfigyelo/actions/runs/49128880904
+rollout kész: 15:38:17
+a kiadás alatt és után: 54 kérés, 0 hibás
