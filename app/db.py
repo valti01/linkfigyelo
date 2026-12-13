@@ -17,7 +17,11 @@ def make_pool(database_url: str, max_size: int = 10) -> ConnectionPool:
         database_url,
         min_size=1,
         max_size=max_size,
-        kwargs={"row_factory": dict_row},
+        kwargs={"row_factory": dict_row, "connect_timeout": 3},
+        # Fail fast when the database is down instead of holding the request
+        # for the default 30 s, and drop dead connections after a DB restart.
+        timeout=5,
+        check=ConnectionPool.check_connection,
         open=False,
     )
     pool.open(wait=True, timeout=30)

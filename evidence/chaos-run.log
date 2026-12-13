@@ -1,0 +1,27 @@
+### Hibakísérlet: a dev adatbázis 4 percre leáll (15:39:14)
+deployment.apps/demo-target scaled
+statefulset.apps/lf-postgres scaled
+postgres leállítva: 15:39:14
+
+### Megfigyelés a kiesés alatt (15:47:27)
+dev API GET /targets/1: 500, 30 s válaszidő (a kapcsolatkészlet várakozási ideje)
+dev 1 órás hibaarány: 0.0024 (kevés kérés jutott át a 30 s-os várakozás miatt)
+Riasztások:
+   LinkfigyeloWorkerStalled linkfigyelo-dev firing aktív: 15:40:24
+   LinkfigyeloTargetDown linkfigyelo-dev firing aktív: 15:39:24
+   LinkfigyeloTargetDown linkfigyelo-prod firing aktív: 15:38:33
+   LinkfigyeloTargetDown linkfigyelo-prod firing aktív: 15:38:33
+
+### Helyreállítás (15:47:27)
+statefulset.apps/lf-postgres scaled
+deployment.apps/demo-target scaled
+pod/lf-postgres-0 condition met
+postgres kész: +2 s
+worker ismét dolgozik (Prometheus szerint): +104 s
+NAME                         READY   STATUS    RESTARTS   AGE
+lf-api-76c99c7868-2nd9w      1/1     Running   0          10m
+lf-postgres-0                1/1     Running   0          104s
+lf-worker-6d9ffbdd7f-7p4qv   1/1     Running   0          10m
+worker újraindulások: 0
+sikertelen worker-ciklusok a kiesés alatt: 19
+Argo CD automatikus szinkron visszakapcsolva
