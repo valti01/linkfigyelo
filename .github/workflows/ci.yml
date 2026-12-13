@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@v5
       - id: meta
         run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: build
         uses: docker/build-push-action@v6
         with:
