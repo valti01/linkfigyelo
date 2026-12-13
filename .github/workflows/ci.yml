@@ -31,15 +31,15 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://linkfigyelo:ci-only@localhost:5432/linkfigyelo_test
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
       - run: pytest --junitxml=reports/junit.xml --cov=app --cov-report=term --cov-report=xml:reports/coverage.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-reports
@@ -48,7 +48,7 @@ jobs:
   secret-scan:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: docker run --rm -v "$PWD:/repo" "$GITLEAKS_IMAGE" git /repo --redact --verbose
@@ -56,7 +56,7 @@ jobs:
   manifests:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: azure/setup-helm@v4
         with:
           version: v4.3.3
@@ -79,12 +79,12 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: meta
         run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -102,7 +102,7 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT_IMAGE" \
             "$IMAGE:${{ steps.meta.outputs.tag }}" -o spdx-json > reports/sbom.spdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: image-reports
           path: reports/
@@ -120,13 +120,24 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: image
     runs-on: ubuntu-24.04
+    # One deploy commit at a time. Two quick merges once raced here and the
+    # second rebase hit a conflict on the tag line.
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: |
-          sed -i -E "s/^(\s*tag:).*/\1 ${{ needs.image.outputs.tag }}/" deploy/envs/dev/values.yaml
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
-          git commit -am "deploy(dev): ${{ needs.image.outputs.tag }}"
-          git pull --rebase && git push
+          for attempt in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            sed -i -E "s/^(\s*tag:).*/\1 ${{ needs.image.outputs.tag }}/" deploy/envs/dev/values.yaml
+            git diff --quiet && exit 0
+            git commit -qam "deploy(dev): ${{ needs.image.outputs.tag }}"
+            git push -q origin HEAD:main && exit 0
+            sleep 3
+          done
+          exit 1

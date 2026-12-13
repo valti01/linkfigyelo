@@ -25,3 +25,21 @@ lf-worker-6d9ffbdd7f-7p4qv   1/1     Running   0          10m
 worker újraindulások: 0
 sikertelen worker-ciklusok a kiesés alatt: 19
 Argo CD automatikus szinkron visszakapcsolva
+
+### 2. kísérlet a javítás (319b1cf: 5 s-os pool timeout, kapcsolatellenőrzés) után (15:55:02)
+postgres leállítva: 15:55:03
+GET /targets/1 -> 500 5.007058s
+GET /targets/1 -> 500 5.006219s
+GET /targets/1 -> 500 5.006217s
+{"detail":"database unavailable"} (readyz)
+lf-api-558bd8c4fb-zrl9m   0/1   Running   0     49s
+Riasztások (15:58:54):
+   LinkfigyeloWorkerStalled linkfigyelo-dev firing aktív: 15:56:24
+   LinkfigyeloTargetDown linkfigyelo-dev firing aktív: 15:55:24
+
+### Helyreállítás (15:58:55)
+postgres kész: +1 s
+API ismét ready: +34 s
+worker ismét dolgozik (Prometheus szerint): +34 s
+újraindulások: api=0 worker=0
+Argo CD automatikus szinkron visszakapcsolva
