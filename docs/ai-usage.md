@@ -25,7 +25,8 @@ Semmit nem fogadtam el pusztán a generált szöveg alapján. Minden résznél v
 4. **Hibás YAML-behúzás a Helm-sablonban.** Az `envFrom` blokk rossz szintre került a közös helperben. A `helm lint` elkapta, a blokkot áttettem a sablonokba.
 5. **Duplikált riasztások.** Az SLO-szabályok eredetileg minden namespace-re szűrés nélkül számoltak. Mivel a dev és a prod is telepíti őket, minden riasztás kétszer tüzelt volna. Most mindkét példány csak a saját namespace-ét nézi.
 6. **Beégetett jelszó.** A monitoring első változatában a Grafana admin jelszava a values fájlban volt. Ezt áttettem egy, a bootstrap által generált Secretbe (ADR 0003).
-7. **Helyi portütközés.** A tesztek „password authentication failed” hibával nem tudtak kapcsolódni. Kiderült, hogy a gépen egy másik Postgres foglalja az 5432-es portot. A teszt-adatbázis ezért az 55432-es porton fut.
+7. **A CI-ban nem futottak a tesztek.** Helyben `python -m pytest`-tel futtattam őket, ami a munkakönyvtárat is felveszi az import útvonalra. A CI sima `pytest`-et hív, ott `ModuleNotFoundError: No module named 'app'` lett az eredmény. A javítás a `pythonpath = ["."]` beállítás a `pyproject.toml`-ban. Ezt csak a CI első valódi futása hozta elő.
+8. **Helyi portütközés.** A tesztek „password authentication failed” hibával nem tudtak kapcsolódni. Kiderült, hogy a gépen egy másik Postgres foglalja az 5432-es portot. A teszt-adatbázis ezért az 55432-es porton fut.
 
 ## Amit nem bíztam az AI-ra
 
